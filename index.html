@@ -203,9 +203,16 @@ async function boot() {
     if (!json.ok) return showError('Não encontramos essa página', json.erro || 'Verifique o link.');
     STATE.paciente = json.paciente;
     STATE.avaliacoes = (json.avaliacoes || []).map(computeDerived);
+  } catch (err) {
+    console.error('Falha ao buscar dados:', err);
+    return showError('Não foi possível carregar', 'Verifique sua conexão e tente novamente em instantes.');
+  }
+
+  try {
     render();
   } catch (err) {
-    showError('Não foi possível carregar', 'Verifique sua conexão e tente novamente em instantes.');
+    console.error('Falha ao montar o painel:', err);
+    showError('Algo deu errado ao exibir os dados', 'Atualize a página (Ctrl+R). Se continuar, avise sua nutricionista com o que aparece no console (F12).');
   }
 }
 
@@ -279,10 +286,25 @@ function render() {
 
 function section(id, html) { return `<div class="section" data-tab="${id}">${html}</div>`; }
 
+const BUILT_TABS = new Set();
+
 function switchTab(id) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.dataset.tab === id));
   window.scrollTo({top:0, behavior:'smooth'});
+  buildTabCharts(id);
+}
+
+function buildTabCharts(id) {
+  if (BUILT_TABS.has(id)) return;
+  BUILT_TABS.add(id);
+  try {
+    if (id === 'resumo') buildResumoTimeline();
+    if (id === 'evolucao') buildEvolucaoCharts();
+    if (id === 'medidas') buildMedidaChart('cintura_cm');
+  } catch (err) {
+    console.error(`Falha ao montar gráficos da aba "${id}":`, err);
+  }
 }
 
 function last() { return STATE.avaliacoes[STATE.avaliacoes.length - 1]; }
@@ -524,11 +546,11 @@ function labelsData() { return STATE.avaliacoes.map(a => fmtDate(a.data)); }
 function destroyChart(id){ if (CHARTS[id]) { CHARTS[id].destroy(); delete CHARTS[id]; } }
 
 function buildAllCharts() {
-  buildResumoTimeline();
-  buildEvolucaoCharts();
-  buildMedidaChart('cintura_cm');
+  buildTabCharts('resumo');
   const sel = document.getElementById('measureSelect');
-  if (sel) sel.addEventListener('change', () => buildMedidaChart(sel.value));
+  if (sel) sel.addEventListener('change', () => {
+    try { buildMedidaChart(sel.value); } catch (err) { console.error('Falha ao trocar medida:', err); }
+  });
 }
 
 function buildResumoTimeline() {
