@@ -4,4 +4,4 @@ const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzdFlBwSc92W-gu
 
 // URL base do seu GitHub Pages (a página da paciente), sem parâmetros.
 // Exemplo: "https://taylansantos.github.io/evolucao-corporal/"
-const VIEWER_BASE_URL = "COLE_AQUI_A_URL_DO_SEU_GITHUB_PAGES";
+const VIEWER_BASE_URL = "https://taylanbs.github.io/evolucao-corporal/";
