@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Método T.A.Y.</title>
+<link rel="icon" href="logo-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600&family=Jost:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+  :root{
+    --teal:#3AADAB; --teal-deep:#2C8684; --sage:#B5D8C1; --gold:#F2DC6D; --amber:#F2A03D;
+    --ink:#1E3332; --ink-soft:#4B615F; --paper:#FAF9F6; --paper-alt:#F2F1EC; --card:#FFFFFF;
+    --line:rgba(30,51,50,0.10); --radius:16px; --shadow:0 10px 30px -18px rgba(30,51,50,0.35);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Jost',sans-serif;font-weight:300;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .serif{font-family:'Cormorant Garamond',serif;}
+  input,select,textarea,button{font-family:inherit;}
+
+  /* ---- login ---- */
+  #loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;}
+  #loginScreen img{width:64px;height:64px;}
+  #loginScreen .serif{font-size:26px;}
+  #loginScreen form{display:flex;gap:10px;}
+  #loginScreen input{padding:12px 16px;border-radius:10px;border:1px solid var(--line);width:240px;font-size:14px;background:var(--card);}
+  #loginScreen button{padding:12px 20px;border-radius:10px;border:none;background:var(--teal);color:#fff;font-size:14px;cursor:pointer;}
+  #loginError{color:var(--amber);font-size:13px;min-height:18px;}
+
+  /* ---- shell ---- */
+  #shell{display:none;}
+  header.topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 32px;background:linear-gradient(90deg,var(--teal-deep),var(--teal));
+    color:#fff;
+  }
+  header.topbar .brand{display:flex;align-items:center;gap:12px;}
+  header.topbar img{width:34px;height:34px;}
+  header.topbar .serif{font-size:19px;}
+
+  #layout{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 68px);}
+  aside.patients{background:var(--card);border-right:1px solid var(--line);padding:24px 18px;overflow-y:auto;}
+  aside.patients .search{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);margin-bottom:14px;font-size:13.5px;}
+  aside.patients .plist{display:flex;flex-direction:column;gap:4px;}
+  aside.patients .pitem{padding:11px 12px;border-radius:10px;cursor:pointer;font-size:14px;display:flex;justify-content:space-between;align-items:center;}
+  aside.patients .pitem:hover{background:var(--paper-alt);}
+  aside.patients .pitem.active{background:var(--sage);}
+  aside.patients .newbtn{margin-top:16px;width:100%;padding:11px;border-radius:10px;border:1px dashed var(--teal);background:none;color:var(--teal-deep);cursor:pointer;font-size:13.5px;}
+
+  main.content{padding:30px 40px 80px;}
+  h1.pt{font-family:'Cormorant Garamond',serif;font-size:28px;margin:0 0 4px;}
+  p.ps{color:var(--ink-soft);font-size:13.5px;margin:0 0 26px;}
+
+  .card{background:var(--card);border-radius:var(--radius);padding:24px 26px;box-shadow:var(--shadow);margin-bottom:22px;}
+  .card h3{font-family:'Cormorant Garamond',serif;font-size:19px;margin:0 0 16px;}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:14px;}
+  .field label{display:block;font-size:11.5px;letter-spacing:0.04em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:6px;}
+  .field input, .field select, .field textarea{
+    width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);font-size:14px;background:var(--paper-alt);color:var(--ink);
+  }
+  .field textarea{resize:vertical;min-height:60px;}
+
+  .preview-box{
+    display:flex;gap:22px;flex-wrap:wrap;background:var(--paper-alt);border-radius:12px;padding:16px 18px;margin:6px 0 18px;
+  }
+  .preview-box .pv{display:flex;flex-direction:column;}
+  .preview-box .pv .k{font-size:10.5px;letter-spacing:0.05em;text-transform:uppercase;color:var(--ink-soft);}
+  .preview-box .pv .v{font-family:'IBM Plex Mono',monospace;font-size:16px;}
+
+  .btn{padding:11px 22px;border-radius:10px;border:none;cursor:pointer;font-size:14px;}
+  .btn.primary{background:var(--teal);color:#fff;}
+  .btn.primary:hover{background:var(--teal-deep);}
+  .btn.ghost{background:none;border:1px solid var(--line);color:var(--ink-soft);}
+  .btn.danger{background:none;color:var(--amber);border:1px solid var(--amber);}
+  .btn-row{display:flex;gap:10px;align-items:center;}
+
+  .linkbox{display:flex;align-items:center;gap:10px;background:var(--paper-alt);border-radius:10px;padding:10px 14px;font-size:13px;}
+  .linkbox code{font-family:'IBM Plex Mono',monospace;flex:1;overflow-x:auto;white-space:nowrap;}
+
+  table.avals{width:100%;border-collapse:collapse;font-size:13px;}
+  table.avals th{text-align:left;font-size:10.5px;letter-spacing:0.04em;text-transform:uppercase;color:var(--ink-soft);padding:9px 10px;border-bottom:1px solid var(--line);}
+  table.avals td{padding:9px 10px;border-bottom:1px solid var(--line);font-family:'IBM Plex Mono',monospace;}
+  table.avals td.actions{font-family:'Jost',sans-serif;display:flex;gap:8px;}
+  table.avals td.actions button{background:none;border:none;color:var(--teal-deep);cursor:pointer;font-size:12.5px;text-decoration:underline;padding:0;}
+  table.avals td.actions button.del{color:var(--amber);}
+
+  .msg{padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:14px;}
+  .msg.ok{background:rgba(181,216,193,0.4);color:var(--teal-deep);}
+  .msg.err{background:rgba(242,160,61,0.2);color:#b3562f;}
+
+  .empty-panel{padding:80px 20px;text-align:center;color:var(--ink-soft);}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <img src="logo-icon.png" alt="logo">
+  <div class="serif">Método T.A.Y. — Área da nutricionista</div>
+  <form id="loginForm">
+    <input type="password" id="pwInput" placeholder="Senha de acesso" autofocus>
+    <button type="submit">Entrar</button>
+  </form>
+  <div id="loginError"></div>
+</div>
+
+<div id="shell">
+  <header class="topbar">
+    <div class="brand"><img src="logo-icon.png" alt="logo"><span class="serif">Painel de acompanhamento</span></div>
+    <button class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,0.4);" onclick="logout()">Sair</button>
+  </header>
+
+  <div id="layout">
+    <aside class="patients">
+      <input class="search" id="patientSearch" placeholder="Buscar paciente…">
+      <div class="plist" id="patientList"></div>
+      <button class="newbtn" id="newPatientBtn">+ Nova paciente</button>
+    </aside>
+    <main class="content" id="content">
+      <div class="empty-panel">Selecione uma paciente ao lado, ou crie uma nova.</div>
+    </main>
+  </div>
+</div>
+
+<script>
+let SENHA = null;
+let PATIENTS = [];
+let CURRENT = null;      // paciente selecionada (objeto)
+let CURRENT_AVAL = [];   // avaliações da paciente selecionada
+let EDITING_AVAL_ID = null;
+
+const loginForm = document.getElementById('loginForm');
+loginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pw = document.getElementById('pwInput').value;
+  document.getElementById('loginError').textContent = '';
+  try {
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=listPacientes&senha=${encodeURIComponent(pw)}`);
+    const json = await res.json();
+    if (!json.ok) { document.getElementById('loginError').textContent = json.erro || 'Senha incorreta.'; return; }
+    SENHA = pw;
+    PATIENTS = json.pacientes;
+    sessionStorage.setItem('tay_senha', pw);
+    showShell();
+  } catch (err) {
+    document.getElementById('loginError').textContent = 'Não foi possível conectar. Confira a URL do Apps Script.';
+  }
+});
+
+function logout() { sessionStorage.removeItem('tay_senha'); location.reload(); }
+
+async function tryAutoLogin() {
+  const saved = sessionStorage.getItem('tay_senha');
+  if (!saved) return;
+  SENHA = saved;
+  try {
+    const res = await fetch(`${APPS_SCRIPT_URL}?action=listPacientes&senha=${encodeURIComponent(saved)}`);
+    const json = await res.json();
+    if (json.ok) { PATIENTS = json.pacientes; showShell(); }
+  } catch (e) {}
+}
+
+function showShell() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('shell').style.display = 'block';
+  renderPatientList();
+}
+
+// ---------- patient list ----------
+function renderPatientList(filter='') {
+  const list = document.getElementById('patientList');
+  const f = filter.toLowerCase();
+  list.innerHTML = PATIENTS
+    .filter(p => p.nome.toLowerCase().includes(f))
+    .sort((a,b)=>a.nome.localeCompare(b.nome))
+    .map(p => `<div class="pitem ${CURRENT && CURRENT.id===p.id ? 'active':''}" data-id="${p.id}">${p.nome}</div>`).join('');
+  list.querySelectorAll('.pitem').forEach(el => {
+    el.addEventListener('click', () => selectPatient(el.dataset.id));
+  });
+}
+document.getElementById('patientSearch').addEventListener('input', (e) => renderPatientList(e.target.value));
+document.getElementById('newPatientBtn').addEventListener('click', () => renderNewPatientForm());
+
+async function selectPatient(id) {
+  const res = await fetch(`${APPS_SCRIPT_URL}?action=getPaciente&id=${encodeURIComponent(id)}`);
+  const json = await res.json();
+  if (!json.ok) { alert(json.erro); return; }
+  CURRENT = json.paciente;
+  CURRENT_AVAL = json.avaliacoes || [];
+  EDITING_AVAL_ID = null;
+  renderPatientList(document.getElementById('patientSearch').value);
+  renderPatientPanel();
+}
+
+// ---------- new patient ----------
+function renderNewPatientForm() {
+  CURRENT = null;
+  document.getElementById('content').innerHTML = `
+    <h1 class="pt">Nova paciente</h1>
+    <p class="ps">O ID é usado no link (ex: <span class="mono">?id=nome-sobrenome</span>) — use só letras minúsculas, números e hífen.</p>
+    <div class="card">
+      <div id="npMsg"></div>
+      <div class="row">
+        <div class="field"><label>ID (para o link)</label><input id="npId" placeholder="ex: ligia-cortellazzi"></div>
+        <div class="field"><label>Nome completo</label><input id="npNome" placeholder="Ligia Cortellazzi"></div>
+        <div class="field"><label>Sexo</label>
+          <select id="npSexo"><option value="feminino">Feminino</option><option value="masculino">Masculino</option></select>
+        </div>
+        <div class="field"><label>Altura (cm)</label><input id="npAltura" type="number" step="0.1" placeholder="152"></div>
+        <div class="field"><label>Data de nascimento</label><input id="npNasc" type="date"></div>
+      </div>
+      <div class="field"><label>Observações</label><textarea id="npObs"></textarea></div>
+      <div class="btn-row"><button class="btn primary" id="npSave">Criar paciente</button></div>
+    </div>
+  `;
+  document.getElementById('npSave').addEventListener('click', createPatient);
+}
+
+async function createPatient() {
+  const id = document.getElementById('npId').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');
+  const nome = document.getElementById('npNome').value.trim();
+  const msg = document.getElementById('npMsg');
+  if (!id || !nome) { msg.innerHTML = '<div class="msg err">Preencha ao menos ID e nome.</div>'; return; }
+
+  const paciente = {
+    id, nome,
+    sexo: document.getElementById('npSexo').value,
+    altura_cm: document.getElementById('npAltura').value,
+    data_nascimento: document.getElementById('npNasc').value,
+    observacoes: document.getElementById('npObs').value
+  };
+  const res = await postAction('addPaciente', { paciente });
+  if (!res.ok) { msg.innerHTML = `<div class="msg err">${res.erro}</div>`; return; }
+  PATIENTS.push(paciente);
+  msg.innerHTML = '<div class="msg ok">Paciente criada! Selecionando…</div>';
+  setTimeout(() => selectPatient(id), 600);
+}
+
+// ---------- patient panel ----------
+function renderPatientPanel() {
+  const viewerUrl = (VIEWER_BASE_URL && VIEWER_BASE_URL.indexOf('COLE_AQUI')===-1)
+    ? VIEWER_BASE_URL.replace(/\/?$/, '/') + '?id=' + CURRENT.id
+    : '?id=' + CURRENT.id + '  (configure VIEWER_BASE_URL em config.js para o link completo)';
+
+  document.getElementById('content').innerHTML = `
+    <h1 class="pt">${CURRENT.nome}</h1>
+    <p class="ps">${CURRENT.altura_cm ? CURRENT.altura_cm + ' cm · ' : ''}${CURRENT_AVAL.length} avaliação(ões) registradas</p>
+
+    <div class="card">
+      <h3>Link para enviar à paciente</h3>
+      <div class="linkbox"><code id="viewerLink">${viewerUrl}</code><button class="btn ghost" onclick="copyLink()">Copiar</button></div>
+    </div>
+
+    <div class="card">
+      <h3 id="formTitle">Lançar nova avaliação</h3>
+      <div id="avalMsg"></div>
+      <div class="row">
+        <div class="field"><label>Data da avaliação</label><input id="avData" type="date"></div>
+        <div class="field"><label>Fonte</label>
+          <select id="avFonte"><option value="bioimpedancia">Bioimpedância (Shaped)</option><option value="manual">Medida manual</option></select>
+        </div>
+        <div class="field"><label>Peso (kg)</label><input id="avPeso" type="number" step="0.1"></div>
+        <div class="field"><label>% de gordura</label><input id="avGordura" type="number" step="0.1"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Braço (cm)</label><input id="avBraco" type="number" step="0.1"></div>
+        <div class="field"><label>Antebraço (cm)</label><input id="avAntebraco" type="number" step="0.1"></div>
+        <div class="field"><label>Cintura (cm)</label><input id="avCintura" type="number" step="0.1"></div>
+        <div class="field"><label>Abdômen (cm)</label><input id="avAbdome" type="number" step="0.1"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Quadril (cm)</label><input id="avQuadril" type="number" step="0.1"></div>
+        <div class="field"><label>Coxa (cm)</label><input id="avCoxa" type="number" step="0.1"></div>
+        <div class="field"><label>Panturrilha (cm)</label><input id="avPanturrilha" type="number" step="0.1"></div>
+        <div class="field"><label>Shaped Score (opcional)</label><input id="avScore" type="number" step="1"></div>
+      </div>
+      <div class="field"><label>Observações</label><textarea id="avObs"></textarea></div>
+
+      <div class="preview-box" id="previewBox"></div>
+
+      <div class="btn-row">
+        <button class="btn primary" id="avSave">Salvar avaliação</button>
+        <button class="btn ghost" id="avCancel" style="display:none;">Cancelar edição</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Histórico</h3>
+      <div style="overflow-x:auto;">
+        <table class="avals" id="avalTable"></table>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('viewerLink');
+  ['avPeso','avGordura'].forEach(id => document.getElementById(id).addEventListener('input', updatePreview));
+  document.getElementById('avSave').addEventListener('click', saveAvaliacao);
+  document.getElementById('avCancel').addEventListener('click', () => resetAvalForm());
+  document.getElementById('avData').valueAsDate = new Date();
+  updatePreview();
+  renderAvalTable();
+}
+
+function copyLink() {
+  const text = document.getElementById('viewerLink').textContent;
+  navigator.clipboard.writeText(text).then(()=>{});
+}
+
+function updatePreview() {
+  const peso = parseFloat(document.getElementById('avPeso').value);
+  const pct = parseFloat(document.getElementById('avGordura').value);
+  const altura = CURRENT.altura_cm ? CURRENT.altura_cm / 100 : null;
+
+  const imc = (peso && altura) ? peso / (altura*altura) : null;
+  const massaGorda = (peso && !isNaN(pct)) ? peso * (pct/100) : null;
+  const massaMagra = (peso && massaGorda != null) ? peso - massaGorda : null;
+
+  document.getElementById('previewBox').innerHTML = `
+    <div class="pv"><span class="k">IMC</span><span class="v">${imc ? imc.toFixed(1) : '—'}</span></div>
+    <div class="pv"><span class="k">Massa gorda</span><span class="v">${massaGorda!=null ? massaGorda.toFixed(1)+' kg' : '—'}</span></div>
+    <div class="pv"><span class="k">Massa magra</span><span class="v">${massaMagra!=null ? massaMagra.toFixed(1)+' kg' : '—'}</span></div>
+  `;
+}
+
+function resetAvalForm() {
+  EDITING_AVAL_ID = null;
+  document.getElementById('formTitle').textContent = 'Lançar nova avaliação';
+  document.getElementById('avCancel').style.display = 'none';
+  ['avPeso','avGordura','avBraco','avAntebraco','avCintura','avAbdome','avQuadril','avCoxa','avPanturrilha','avScore','avObs'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('avData').valueAsDate = new Date();
+  document.getElementById('avFonte').value = 'bioimpedancia';
+  updatePreview();
+}
+
+async function saveAvaliacao() {
+  const msg = document.getElementById('avalMsg');
+  const avaliacao = {
+    id: EDITING_AVAL_ID,
+    paciente_id: CURRENT.id,
+    data: document.getElementById('avData').value,
+    fonte: document.getElementById('avFonte').value,
+    peso_kg: document.getElementById('avPeso').value,
+    percentual_gordura: document.getElementById('avGordura').value,
+    braco_cm: document.getElementById('avBraco').value,
+    antebraco_cm: document.getElementById('avAntebraco').value,
+    cintura_cm: document.getElementById('avCintura').value,
+    abdome_cm: document.getElementById('avAbdome').value,
+    quadril_cm: document.getElementById('avQuadril').value,
+    coxa_cm: document.getElementById('avCoxa').value,
+    panturrilha_cm: document.getElementById('avPanturrilha').value,
+    shaped_score: document.getElementById('avScore').value,
+    observacoes: document.getElementById('avObs').value
+  };
+  if (!avaliacao.data) { msg.innerHTML = '<div class="msg err">Informe a data da avaliação.</div>'; return; }
+
+  const action = EDITING_AVAL_ID ? 'updateAvaliacao' : 'addAvaliacao';
+  const res = await postAction(action, { avaliacao });
+  if (!res.ok) { msg.innerHTML = `<div class="msg err">${res.erro}</div>`; return; }
+
+  msg.innerHTML = '<div class="msg ok">Avaliação salva.</div>';
+  await selectPatient(CURRENT.id);
+}
+
+function renderAvalTable() {
+  const sorted = [...CURRENT_AVAL].sort((a,b)=> new Date(b.data) - new Date(a.data));
+  document.getElementById('avalTable').innerHTML = `
+    <thead><tr><th>Data</th><th>Peso</th><th>% Gord.</th><th>Cintura</th><th>Quadril</th><th></th></tr></thead>
+    <tbody>
+      ${sorted.map(a => `
+        <tr>
+          <td>${a.data}</td><td>${a.peso_kg ?? '—'}</td><td>${a.percentual_gordura ?? '—'}</td>
+          <td>${a.cintura_cm ?? '—'}</td><td>${a.quadril_cm ?? '—'}</td>
+          <td class="actions">
+            <button onclick="editAval('${a.id}')">editar</button>
+            <button class="del" onclick="deleteAval('${a.id}')">excluir</button>
+          </td>
+        </tr>`).join('')}
+    </tbody>
+  `;
+}
+
+function editAval(id) {
+  const a = CURRENT_AVAL.find(x => x.id === id);
+  if (!a) return;
+  EDITING_AVAL_ID = id;
+  document.getElementById('formTitle').textContent = 'Editando avaliação de ' + a.data;
+  document.getElementById('avCancel').style.display = 'inline-block';
+  document.getElementById('avData').value = a.data;
+  document.getElementById('avFonte').value = a.fonte || 'manual';
+  document.getElementById('avPeso').value = a.peso_kg ?? '';
+  document.getElementById('avGordura').value = a.percentual_gordura ?? '';
+  document.getElementById('avBraco').value = a.braco_cm ?? '';
+  document.getElementById('avAntebraco').value = a.antebraco_cm ?? '';
+  document.getElementById('avCintura').value = a.cintura_cm ?? '';
+  document.getElementById('avAbdome').value = a.abdome_cm ?? '';
+  document.getElementById('avQuadril').value = a.quadril_cm ?? '';
+  document.getElementById('avCoxa').value = a.coxa_cm ?? '';
+  document.getElementById('avPanturrilha').value = a.panturrilha_cm ?? '';
+  document.getElementById('avScore').value = a.shaped_score ?? '';
+  document.getElementById('avObs').value = a.observacoes ?? '';
+  updatePreview();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function deleteAval(id) {
+  if (!confirm('Excluir esta avaliação? Essa ação não pode ser desfeita.')) return;
+  const res = await postAction('deleteAvaliacao', { paciente_id: CURRENT.id, avaliacao_id: id });
+  if (!res.ok) { alert(res.erro); return; }
+  await selectPatient(CURRENT.id);
+}
+
+// ---------- helpers ----------
+async function postAction(action, payload) {
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // evita preflight CORS no Apps Script
+      body: JSON.stringify(Object.assign({ action, senha: SENHA }, payload))
+    });
+    return await res.json();
+  } catch (err) {
+    return { ok:false, erro: 'Falha de conexão com o Apps Script.' };
+  }
+}
+
+tryAutoLogin();
+</script>
+</body>
+</html>
