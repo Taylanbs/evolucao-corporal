@@ -276,6 +276,14 @@ function renderPatientPanel() {
         <div class="field"><label>Panturrilha (cm)</label><input id="avPanturrilha" type="number" step="0.1"></div>
         <div class="field"><label>Shaped Score (opcional)</label><input id="avScore" type="number" step="1"></div>
       </div>
+
+      <h3 style="margin-top:24px;">Calculados <span style="font-weight:300;font-size:12px;color:var(--ink-soft);text-transform:none;letter-spacing:0;">(preenchidos automaticamente — edite se quiser corrigir)</span></h3>
+      <div class="row">
+        <div class="field"><label>Massa gorda (kg)</label><input id="avMassaGorda" type="number" step="0.1"></div>
+        <div class="field"><label>Massa magra (kg)</label><input id="avMassaMagra" type="number" step="0.1"></div>
+        <div class="field"><label>Água corporal (L)</label><input id="avAgua" type="number" step="0.1"></div>
+        <div class="field"><label>Gasto energético (kcal)</label><input id="avGasto" type="number" step="1"></div>
+      </div>
       <div class="field"><label>Observações</label><textarea id="avObs"></textarea></div>
 
       <div class="preview-box" id="previewBox"></div>
@@ -295,7 +303,8 @@ function renderPatientPanel() {
   `;
 
   document.getElementById('viewerLink');
-  ['avPeso','avGordura'].forEach(id => document.getElementById(id).addEventListener('input', updatePreview));
+  ['avPeso','avGordura'].forEach(id => document.getElementById(id).addEventListener('input', () => autoFillCalculados(true)));
+  ['avCintura','avQuadril'].forEach(id => document.getElementById(id).addEventListener('input', updatePreview));
   document.getElementById('avSave').addEventListener('click', saveAvaliacao);
   document.getElementById('avCancel').addEventListener('click', () => resetAvalForm());
   document.getElementById('avData').valueAsDate = new Date();
@@ -308,19 +317,35 @@ function copyLink() {
   navigator.clipboard.writeText(text).then(()=>{});
 }
 
-function updatePreview() {
+// Preenche massa gorda / massa magra / água / gasto a partir de peso + %gordura.
+// Só sobrescreve os campos calculados quando peso/%gordura mudam (chamado a partir deles) —
+// depois disso, ela pode digitar por cima de qualquer um dos calculados livremente.
+function autoFillCalculados() {
   const peso = parseFloat(document.getElementById('avPeso').value);
   const pct = parseFloat(document.getElementById('avGordura').value);
+  if (peso && !isNaN(pct)) {
+    const massaGorda = peso * (pct/100);
+    const massaMagra = peso - massaGorda;
+    document.getElementById('avMassaGorda').value = massaGorda.toFixed(1);
+    document.getElementById('avMassaMagra').value = massaMagra.toFixed(1);
+    document.getElementById('avAgua').value = (massaMagra * 0.723).toFixed(1);
+    document.getElementById('avGasto').value = Math.round(500 + 22 * massaMagra);
+  }
+  updatePreview();
+}
+
+function updatePreview() {
+  const peso = parseFloat(document.getElementById('avPeso').value);
   const altura = CURRENT.altura_cm ? CURRENT.altura_cm / 100 : null;
+  const cintura = parseFloat(document.getElementById('avCintura').value);
+  const quadril = parseFloat(document.getElementById('avQuadril').value);
 
   const imc = (peso && altura) ? peso / (altura*altura) : null;
-  const massaGorda = (peso && !isNaN(pct)) ? peso * (pct/100) : null;
-  const massaMagra = (peso && massaGorda != null) ? peso - massaGorda : null;
+  const rcq = (cintura && quadril) ? cintura / quadril : null;
 
   document.getElementById('previewBox').innerHTML = `
-    <div class="pv"><span class="k">IMC</span><span class="v">${imc ? imc.toFixed(1) : '—'}</span></div>
-    <div class="pv"><span class="k">Massa gorda</span><span class="v">${massaGorda!=null ? massaGorda.toFixed(1)+' kg' : '—'}</span></div>
-    <div class="pv"><span class="k">Massa magra</span><span class="v">${massaMagra!=null ? massaMagra.toFixed(1)+' kg' : '—'}</span></div>
+    <div class="pv"><span class="k">IMC (auto)</span><span class="v">${imc ? imc.toFixed(1) : '—'}</span></div>
+    <div class="pv"><span class="k">Cintura/Quadril (auto)</span><span class="v">${rcq ? rcq.toFixed(2) : '—'}</span></div>
   `;
 }
 
@@ -328,7 +353,7 @@ function resetAvalForm() {
   EDITING_AVAL_ID = null;
   document.getElementById('formTitle').textContent = 'Lançar nova avaliação';
   document.getElementById('avCancel').style.display = 'none';
-  ['avPeso','avGordura','avBraco','avAntebraco','avCintura','avAbdome','avQuadril','avCoxa','avPanturrilha','avScore','avObs'].forEach(id => document.getElementById(id).value='');
+  ['avPeso','avGordura','avBraco','avAntebraco','avCintura','avAbdome','avQuadril','avCoxa','avPanturrilha','avScore','avObs','avMassaGorda','avMassaMagra','avAgua','avGasto'].forEach(id => document.getElementById(id).value='');
   document.getElementById('avData').valueAsDate = new Date();
   document.getElementById('avFonte').value = 'bioimpedancia';
   updatePreview();
@@ -343,6 +368,10 @@ async function saveAvaliacao() {
     fonte: document.getElementById('avFonte').value,
     peso_kg: document.getElementById('avPeso').value,
     percentual_gordura: document.getElementById('avGordura').value,
+    massa_gorda_kg: document.getElementById('avMassaGorda').value,
+    massa_magra_kg: document.getElementById('avMassaMagra').value,
+    agua_corporal_l: document.getElementById('avAgua').value,
+    gasto_energetico_kcal: document.getElementById('avGasto').value,
     braco_cm: document.getElementById('avBraco').value,
     antebraco_cm: document.getElementById('avAntebraco').value,
     cintura_cm: document.getElementById('avCintura').value,
@@ -391,6 +420,10 @@ function editAval(id) {
   document.getElementById('avFonte').value = a.fonte || 'manual';
   document.getElementById('avPeso').value = a.peso_kg ?? '';
   document.getElementById('avGordura').value = a.percentual_gordura ?? '';
+  document.getElementById('avMassaGorda').value = a.massa_gorda_kg ?? '';
+  document.getElementById('avMassaMagra').value = a.massa_magra_kg ?? '';
+  document.getElementById('avAgua').value = a.agua_corporal_l ?? '';
+  document.getElementById('avGasto').value = a.gasto_energetico_kcal ?? '';
   document.getElementById('avBraco').value = a.braco_cm ?? '';
   document.getElementById('avAntebraco').value = a.antebraco_cm ?? '';
   document.getElementById('avCintura').value = a.cintura_cm ?? '';

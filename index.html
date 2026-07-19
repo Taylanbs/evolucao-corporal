@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Jost:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 <script src="config.js"></script>
 <style>
   :root{
@@ -227,10 +227,18 @@ function computeDerived(a) {
   const d = Object.assign({}, a);
 
   d.imc = (d.peso_kg && alturaM) ? d.peso_kg / (alturaM * alturaM) : null;
-  d.massa_gorda_kg = (d.peso_kg && d.percentual_gordura != null) ? d.peso_kg * (d.percentual_gordura / 100) : null;
-  d.massa_magra_kg = (d.peso_kg && d.massa_gorda_kg != null) ? d.peso_kg - d.massa_gorda_kg : null;
-  d.agua_corporal_l = d.massa_magra_kg != null ? d.massa_magra_kg * 0.723 : null;
-  d.tmb_kcal = d.massa_magra_kg != null ? 500 + 22 * d.massa_magra_kg : null;
+
+  // usa os valores lançados manualmente/calculados no admin quando existirem;
+  // senão, calcula a partir de peso + % de gordura (compatibilidade com avaliações antigas)
+  d.massa_gorda_kg = (d.massa_gorda_kg != null) ? d.massa_gorda_kg
+    : (d.peso_kg && d.percentual_gordura != null) ? d.peso_kg * (d.percentual_gordura / 100) : null;
+  d.massa_magra_kg = (d.massa_magra_kg != null) ? d.massa_magra_kg
+    : (d.peso_kg && d.massa_gorda_kg != null) ? d.peso_kg - d.massa_gorda_kg : null;
+  d.agua_corporal_l = (d.agua_corporal_l != null) ? d.agua_corporal_l
+    : (d.massa_magra_kg != null ? d.massa_magra_kg * 0.723 : null);
+  d.tmb_kcal = (d.gasto_energetico_kcal != null) ? d.gasto_energetico_kcal
+    : (d.massa_magra_kg != null ? 500 + 22 * d.massa_magra_kg : null);
+
   d.img = (d.massa_gorda_kg != null && alturaM) ? d.massa_gorda_kg / (alturaM * alturaM) : null;
   d.imm = (d.massa_magra_kg != null && alturaM) ? d.massa_magra_kg / (alturaM * alturaM) : null;
   d.rce = (d.cintura_cm && alturaCm) ? d.cintura_cm / alturaCm : null;
@@ -298,6 +306,13 @@ function switchTab(id) {
 function buildTabCharts(id) {
   if (BUILT_TABS.has(id)) return;
   BUILT_TABS.add(id);
+  if (typeof Chart === 'undefined') {
+    console.error('Chart.js não carregou — verifique a conexão ou se o CDN está bloqueado.');
+    document.querySelectorAll(`.section[data-tab="${id}"] .chart-wrap`).forEach(el => {
+      el.innerHTML = '<div style="padding:40px 0;text-align:center;color:var(--ink-soft);font-size:13px;">Não foi possível carregar os gráficos agora. Atualize a página em instantes.</div>';
+    });
+    return;
+  }
   try {
     if (id === 'resumo') buildResumoTimeline();
     if (id === 'evolucao') buildEvolucaoCharts();
@@ -369,6 +384,11 @@ function renderResumo() {
       ${deltaHTML(l.percentual_gordura, f.percentual_gordura, '%')}
     </div>
     <div class="stat-card">
+      <div class="lbl">Massa Gorda</div>
+      <div class="val">${fmt(l.massa_gorda_kg)} kg</div>
+      ${deltaHTML(l.massa_gorda_kg, f.massa_gorda_kg, 'kg')}
+    </div>
+    <div class="stat-card">
       <div class="lbl">Massa Magra</div>
       <div class="val">${fmt(l.massa_magra_kg)} kg</div>
       ${deltaHTML(l.massa_magra_kg, f.massa_magra_kg, 'kg', false)}
@@ -377,6 +397,11 @@ function renderResumo() {
       <div class="lbl">Cintura</div>
       <div class="val">${fmt(l.cintura_cm,1)} cm</div>
       ${deltaHTML(l.cintura_cm, f.cintura_cm, 'cm')}
+    </div>
+    <div class="stat-card">
+      <div class="lbl">Cintura/Quadril</div>
+      <div class="val">${fmt(l.rcq,2)}</div>
+      ${deltaHTML(l.rcq, f.rcq, '', true)}
     </div>
   </div>
 
